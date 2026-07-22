@@ -31,11 +31,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v5.0.0
-    # Needs qt and protobuf to configure qt and include veil-qt.1 in distribution
+    # Needs qt to configure qt and include veil-qt.1 in distribution
     - name: Install Required Packages
       run: |
         sudo apt update
-        sudo apt install -y libboost-all-dev libdb-dev libdb++-dev libevent-dev libqt5gui5 libqt5core5a libqt5dbus5 qttools5-dev qttools5-dev-tools libprotobuf-dev protobuf-compiler
+        sudo apt install -y libboost-all-dev libdb-dev libdb++-dev libevent-dev libqt5gui5 libqt5core5a libqt5dbus5 qttools5-dev qttools5-dev-tools
     - name: Create Distribution Tarball
       run: |
         ./autogen.sh
@@ -88,10 +88,10 @@ jobs:
       # 1.5.0 removed OpenSSL from veild/veil-cli/veil-tx (the RNG was its
       # last user). Guard against it creeping back in: ldd catches dynamic
       # linkage, nm on the still-unstripped binaries catches statically
-      # linked-in libssl/libcrypto from depends. veil-qt is intentionally
-      # not checked - the GUI still links OpenSSL via its Qt/BIP70 lineage.
+      # linked-in libssl/libcrypto from depends; with BIP70 removed the GUI
+      # is checked too.
       run: |
-        for bin in src/veild src/veil-cli src/veil-tx; do
+        for bin in src/veild src/veil-cli src/veil-tx src/qt/veil-qt; do
           if ldd "$bin" | grep -Ei 'libssl|libcrypto'; then
             echo "::error::$bin dynamically links OpenSSL"; exit 1
           fi
@@ -625,7 +625,7 @@ jobs:
         brew untap aws/tap 2>/dev/null || true
         # librsvg (rsvg-convert) is needed by `make deploy` to render the
         # .dmg background image; it is not preinstalled on the macOS runner.
-        brew install autoconf automake libtool pkgconf boost gmp libevent zeromq miniupnpc qt@5 protobuf librsvg qrencode
+        brew install autoconf automake libtool pkgconf boost gmp libevent zeromq miniupnpc qt@5 librsvg qrencode
     - name: Build Berkeley DB 4.8
       # The wallet uses the BDB 4.8 on-disk format (a newer BDB would change
       # wallet.dat), and Homebrew has dropped its berkeley-db@4 formula, so
@@ -683,7 +683,7 @@ jobs:
         CPPFLAGS="-I$(brew --prefix gmp)/include -DBOOST_NO_CXX98_FUNCTION_BASE"
         LDFLAGS="-L$PWD/static-libs -L$(brew --prefix gmp)/lib"
         LIBS="-lsodium -lboost_atomic"
-        PKG_CONFIG_PATH="$(brew --prefix openssl@3)/lib/pkgconfig:$(brew --prefix libevent)/lib/pkgconfig:$(brew --prefix zeromq)/lib/pkgconfig:$(brew --prefix qt@5)/lib/pkgconfig"
+        PKG_CONFIG_PATH="$(brew --prefix libevent)/lib/pkgconfig:$(brew --prefix zeromq)/lib/pkgconfig:$(brew --prefix qt@5)/lib/pkgconfig"
         --with-qt-bindir="$(brew --prefix qt@5)/bin"
         --with-boost="$(brew --prefix boost)"
     - name: Build
@@ -695,22 +695,30 @@ jobs:
       run: >
         src/test/test_veil --catch_system_errors=no
         --run_test=crypto_tests,random_tests,serialize_tests,streams_tests,prevector_tests,uint256_tests,allocator_tests,sanity_tests,scheduler_tests,bech32_tests,bip32_tests,net_tests,netbase_tests,addrman_tests,blockencodings_tests,denialofservice_tests,monthly_rewards_tests,pow_tests,progpow_tests,validation_block_tests,zerocoin_implementation_tests,accumulator_mutation_tests,dandelion_tests,pofn_commitment_tests,pos_header_type_tests,progpow_epoch_tests,ringct_anon_tests,veildata_commitment_tests,mnemonic_cleanse_tests,autoconvert_tests
-    - name: Verify daemon binaries need only macOS libraries and no OpenSSL
-      # otool -L must list nothing outside /usr/lib and /System, or the binary
-      # will not start on a Mac without Homebrew. Libraries are now linked in
-      # statically, so OpenSSL is also checked with nm on the still unstripped
-      # binaries, as the Linux job does. veil-qt is intentionally not checked
-      # here. It needs Qt and only ships inside Veil-Qt.app, checked below.
+    - name: Verify binaries need only macOS libraries and no OpenSSL
+      # The daemons' otool -L must list nothing outside /usr/lib and /System,
+      # or they will not start on a Mac without Homebrew. veil-qt needs Qt and
+      # only ships inside Veil-Qt.app (checked below), so it gets the OpenSSL
+      # check alone: the daemon lost OpenSSL with the 1.5.0 RNG, and the GUI
+      # lost it with the BIP70 removal. Libraries are now linked in statically,
+      # so OpenSSL is also checked with nm on the still unstripped binaries, as
+      # the Linux job does.
       run: |
         for bin in src/veild src/veil-cli src/veil-tx; do
           extra=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/Library/)' || true)
           if [ -n "$extra" ]; then
             echo "::error::$bin needs libraries macOS does not ship: $extra"; exit 1
           fi
+          echo "$bin: macOS libraries only"
+        done
+        for bin in src/veild src/veil-cli src/veil-tx src/qt/veil-qt; do
+          if otool -L "$bin" | grep -Ei 'libssl|libcrypto'; then
+            echo "::error::$bin links OpenSSL"; exit 1
+          fi
           if nm -gU "$bin" | grep -Ew '_(SSL_new|SSL_CTX_new|EVP_EncryptInit_ex|RAND_bytes)'; then
             echo "::error::$bin contains statically linked OpenSSL symbols"; exit 1
           fi
-          echo "$bin: macOS libraries only, no OpenSSL"
+          echo "$bin: no OpenSSL"
         done
     - name: Prepare Files for Artifact
       # veil-qt is left out: it needs Qt and the other GUI libraries from
