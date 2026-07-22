@@ -695,6 +695,12 @@ jobs:
       run: >
         src/test/test_veil --catch_system_errors=no
         --run_test=crypto_tests,random_tests,serialize_tests,streams_tests,prevector_tests,uint256_tests,allocator_tests,sanity_tests,scheduler_tests,bech32_tests,bip32_tests,net_tests,netbase_tests,addrman_tests,blockencodings_tests,denialofservice_tests,monthly_rewards_tests,pow_tests,progpow_tests,validation_block_tests,zerocoin_implementation_tests,accumulator_mutation_tests,dandelion_tests,pofn_commitment_tests,pos_header_type_tests,progpow_epoch_tests,ringct_anon_tests,veildata_commitment_tests,mnemonic_cleanse_tests,autoconvert_tests
+    - name: Run Qt GUI tests
+      # test_veil-qt (URITests, RPCNestedTests, CompatTests, WalletTests,
+      # AddressBookTests) runs headless under the "minimal" QPA platform the
+      # binary selects itself. This is the only job that builds Qt natively,
+      # so it is the only place the GUI test binary can run.
+      run: src/qt/test/test_veil-qt
     - name: Verify binaries need only macOS libraries and no OpenSSL
       # The daemons' otool -L must list nothing outside /usr/lib and /System,
       # or they will not start on a Mac without Homebrew. veil-qt needs Qt and
