@@ -43,8 +43,13 @@ static CBlock BuildBlockTestCase() {
     // Use the post-PoW-update header format (version nibble > OLD_POW_BLOCK_VERSION,
     // nTime >= nPowTimeStampActive) so hashMerkleRoot is serialized in the header;
     // the legacy hashVeilData format does not survive a header-only round-trip.
-    block.nVersion = 0x30000000;
+    // Carry the SHA256d algo bit: the fixture holds no coinstake, so it is a work block,
+    // and the header type has to agree with the content (bad-pos-version otherwise).
+    block.nVersion = 0x30000000 | CBlockHeader::SHA256D_BLOCK;
     block.nTime = 1600000000;
+    // Post-update blocks must commit their accumulator body, as the miner does
+    // (CheckAccumulatorBodyCommitment rejects the block otherwise).
+    block.hashAccumulators = SerializeHash(block.mapAccumulatorHashes);
     block.hashPrevBlock = InsecureRand256();
     block.nBits = 0x207fffff;
 
@@ -62,7 +67,7 @@ static CBlock BuildBlockTestCase() {
     bool mutated;
     block.hashMerkleRoot = BlockMerkleRoot(block, &mutated);
     assert(!mutated);
-    while (!CheckProofOfWork(block.GetX16RTPoWHash(), block.nBits, Params().GetConsensus())) ++block.nNonce;
+    while (!CheckProofOfWork(block.GetSha256DPoWHash(), block.nBits, Params().GetConsensus(), CBlockHeader::SHA256D_BLOCK)) ++block.nNonce64;
     return block;
 }
 
@@ -313,15 +318,20 @@ BOOST_AUTO_TEST_CASE(EmptyBlockRoundTripTest)
     // Use the post-PoW-update header format (version nibble > OLD_POW_BLOCK_VERSION,
     // nTime >= nPowTimeStampActive) so hashMerkleRoot is serialized in the header;
     // the legacy hashVeilData format does not survive a header-only round-trip.
-    block.nVersion = 0x30000000;
+    // Carry the SHA256d algo bit: the fixture holds no coinstake, so it is a work block,
+    // and the header type has to agree with the content (bad-pos-version otherwise).
+    block.nVersion = 0x30000000 | CBlockHeader::SHA256D_BLOCK;
     block.nTime = 1600000000;
+    // Post-update blocks must commit their accumulator body, as the miner does
+    // (CheckAccumulatorBodyCommitment rejects the block otherwise).
+    block.hashAccumulators = SerializeHash(block.mapAccumulatorHashes);
     block.hashPrevBlock = InsecureRand256();
     block.nBits = 0x207fffff;
 
     bool mutated;
     block.hashMerkleRoot = BlockMerkleRoot(block, &mutated);
     assert(!mutated);
-    while (!CheckProofOfWork(block.GetX16RTPoWHash(), block.nBits, Params().GetConsensus())) ++block.nNonce;
+    while (!CheckProofOfWork(block.GetSha256DPoWHash(), block.nBits, Params().GetConsensus(), CBlockHeader::SHA256D_BLOCK)) ++block.nNonce64;
 
     // Test simple header round-trip with only coinbase
     {
