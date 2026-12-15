@@ -591,6 +591,9 @@ BOOST_AUTO_TEST_CASE(test_zerocoinspend_ringct_change)
 //    CPubKey pkEphem = r.sEphem.GetPubKey();
 //    SetCTOutVData(txout->vData, pkEphem, r.nStealthPrefix);
 
+    // Release the context started above so later suites in the same process
+    // (e.g. autoconvert_tests' fixture) can start their own.
+    ECC_Stop_Stealth();
 }
 
 BOOST_AUTO_TEST_CASE(test_coinspendv4)
