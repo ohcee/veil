@@ -2208,6 +2208,17 @@ bool static ProcessMessage(CNode* pfrom, const std::string& strCommand, CDataStr
         pfrom->fSuccessfullyConnected = true;
     }
 
+    else if (strCommand == NetMsgType::SENDADDRV2)
+    {
+        // BIP155: the signal belongs between version and verack, so it is handled
+        // ahead of the verack gate below. A late one is ignored rather than
+        // punished; the peer then simply keeps receiving legacy addr messages.
+        if (!pfrom->fSuccessfullyConnected) {
+            // The peer understands BIP155; relay addresses to it in addrv2 form.
+            pfrom->m_wants_addrv2 = true;
+        }
+    }
+
     else if (!pfrom->fSuccessfullyConnected)
     {
         // Must have a verack message before anything else
@@ -2308,12 +2319,6 @@ bool static ProcessMessage(CNode* pfrom, const std::string& strCommand, CDataStr
             pfrom->fGetAddr = false;
         if (pfrom->fOneShot)
             pfrom->fDisconnect = true;
-    }
-
-    else if (strCommand == NetMsgType::SENDADDRV2)
-    {
-        // The peer understands BIP155; relay addresses to it in addrv2 form.
-        pfrom->m_wants_addrv2 = true;
     }
 
     else if (strCommand == NetMsgType::SENDHEADERS)
