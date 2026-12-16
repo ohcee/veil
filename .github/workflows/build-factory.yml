@@ -619,8 +619,6 @@ jobs:
       uses: actions/checkout@v5.0.0
     - name: Install Required Packages
       # Formula notes:
-      #  - berkeley-db@4: deprecated upstream but REQUIRED - the wallet uses the
-      #    BDB 4.8 on-disk format; a newer BDB would change wallet.dat.
       #  - boost@1.85: pinned because the tree's AX_BOOST_* autoconf macros
       #    cannot resolve Boost 1.90+ (the current unversioned formula), which
       #    fails configure with "Could not find a version of the library!".
@@ -631,18 +629,23 @@ jobs:
         brew untap aws/tap 2>/dev/null || true
         # librsvg (rsvg-convert) is needed by `make deploy` to render the
         # .dmg background image; it is not preinstalled on the macOS runner.
-        brew install autoconf automake libtool pkgconf berkeley-db@4 boost@1.85 gmp libevent zeromq miniupnpc qt@5 protobuf librsvg qrencode
+        brew install autoconf automake libtool pkgconf boost@1.85 gmp libevent zeromq miniupnpc qt@5 protobuf librsvg qrencode
+    - name: Build Berkeley DB 4.8
+      # The wallet uses the BDB 4.8 on-disk format (a newer BDB would change
+      # wallet.dat), and Homebrew has dropped its berkeley-db@4 formula, so
+      # build it from Oracle's hash-checked source into ./db4.
+      run: MAKEFLAGS=-j3 ./contrib/install_db4.sh "$PWD"
     - name: Autogen
       run: ./autogen.sh
     - name: Configure
-      # qt@5 is keg-only (like berkeley-db@4/boost@1.85 above), so it needs an
+      # qt@5 is keg-only (like boost@1.85 above), so it needs an
       # explicit pkgconfig path and --with-qt-bindir for moc/uic/rcc/lrelease.
       # --with-qrencode is explicit (not auto) so configure hard-fails if
       # libqrencode goes missing instead of silently shipping a QR-less GUI.
       run: >
         ./configure --with-gui=yes --with-qrencode --disable-bench
-        BDB_LIBS="-L$(brew --prefix berkeley-db@4)/lib -ldb_cxx-4.8"
-        BDB_CFLAGS="-I$(brew --prefix berkeley-db@4)/include"
+        BDB_LIBS="-L$PWD/db4/lib -ldb_cxx-4.8"
+        BDB_CFLAGS="-I$PWD/db4/include"
         CPPFLAGS="-I$(brew --prefix gmp)/include -DBOOST_NO_CXX98_FUNCTION_BASE"
         LDFLAGS="-L$(brew --prefix gmp)/lib"
         PKG_CONFIG_PATH="$(brew --prefix openssl@3)/lib/pkgconfig:$(brew --prefix libevent)/lib/pkgconfig:$(brew --prefix zeromq)/lib/pkgconfig:$(brew --prefix qt@5)/lib/pkgconfig"
