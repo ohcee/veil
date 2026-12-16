@@ -922,7 +922,23 @@ AX_BOOST_BASE([MINIMUM_REQUIRED_BOOST])
 if test x$want_boost = xno; then
     AC_MSG_ERROR([[only libbitcoinconsensus can be built without boost]])
 fi
-AX_BOOST_SYSTEM
+dnl Boost.System is header-only since 1.69, and 1.89 stopped shipping the stub
+dnl libboost_system, so AX_BOOST_SYSTEM would fail on current Boost. Only look
+dnl for the library on Boost versions that still need it.
+TEMP_CPPFLAGS="$CPPFLAGS"
+CPPFLAGS="$CPPFLAGS $BOOST_CPPFLAGS"
+AC_MSG_CHECKING([whether Boost.System is header-only])
+AC_PREPROC_IFELSE([AC_LANG_PROGRAM([[
+  #include <boost/version.hpp>
+  #if BOOST_VERSION < 106900
+  #error needs libboost_system
+  #endif
+]])], [boost_system_header_only=yes], [boost_system_header_only=no])
+AC_MSG_RESULT([$boost_system_header_only])
+CPPFLAGS="$TEMP_CPPFLAGS"
+if test x$boost_system_header_only = xno; then
+  AX_BOOST_SYSTEM
+fi
 AX_BOOST_FILESYSTEM
 AX_BOOST_THREAD
 AX_BOOST_CHRONO
