@@ -607,7 +607,7 @@ jobs:
       working-directory: ${{ env.SOURCE_ARTIFACT }}
   build-macos-arm64-native:
     name: Native Build + Tests (macOS arm64)
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       ARTIFACT_DIR: macosx-arm64-binaries
       # Quiet Homebrew's non-fatal env hints and the deprecation nags for the
