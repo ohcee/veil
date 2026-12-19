@@ -233,9 +233,12 @@ void PaymentServer::handleURIOrFile(const QString& s)
             // The URI points to a BIP70 payment request; that protocol is no
             // longer supported (removed together with its OpenSSL dependency,
             // following upstream). Ask the sender for a plain address instead.
+            // The URI messages here use MSG_WARNING so the GUI shows them in
+            // the wallet as a toast. A bare ICON_WARNING only goes to the OS
+            // notification center, where it can be silently dropped.
             Q_EMIT message(tr("URI handling"),
                 tr("Cannot process payment request because BIP70 is not supported. Please ask the merchant for a BIP21 compatible URI."),
-                CClientUIInterface::ICON_WARNING);
+                CClientUIInterface::MSG_WARNING);
             return;
         }
         else // normal URI
@@ -253,7 +256,7 @@ void PaymentServer::handleURIOrFile(const QString& s)
             else
                 Q_EMIT message(tr("URI handling"),
                     tr("URI cannot be parsed! This can be caused by an invalid Veil address or malformed URI parameters."),
-                    CClientUIInterface::ICON_WARNING);
+                    CClientUIInterface::MSG_WARNING);
 
             return;
         }
@@ -263,7 +266,7 @@ void PaymentServer::handleURIOrFile(const QString& s)
     {
         Q_EMIT message(tr("Payment request file handling"),
             tr("Payment request files (BIP70) are no longer supported. Please ask the merchant for a BIP21 compatible URI."),
-            CClientUIInterface::ICON_WARNING);
+            CClientUIInterface::MSG_WARNING);
         return;
     }
 }
