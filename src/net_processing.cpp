@@ -2038,10 +2038,13 @@ bool static ProcessMessage(CNode* pfrom, const std::string& strCommand, CDataStr
             PushNodeVersion(pfrom, connman, GetAdjustedTime());
 
         // Signal BIP155 (addrv2) support. BIP155 requires this to be sent
-        // before verack. Peers that predate BIP155 ignore the unknown message
-        // and keep receiving legacy addr; every peer that can connect under
-        // the current MIN_PEER_PROTO_VERSION speaks a protocol version high
-        // enough that no version gate is needed here.
+        // before verack. Peers that predate BIP155 keep receiving legacy addr,
+        // but Veil 1.4.x and older count any message other than version that
+        // arrives before verack as misbehaving, so each connection to such a
+        // peer starts at ban score 1. That is harmless, since the score is per
+        // connection and the ban threshold is 100. Upstream avoids it by only
+        // sending this to peers at a newer protocol version (bitcoin#20564),
+        // which Veil cannot do without bumping PROTOCOL_VERSION.
         connman->PushMessage(pfrom, CNetMsgMaker(INIT_PROTO_VERSION).Make(NetMsgType::SENDADDRV2));
 
         connman->PushMessage(pfrom, CNetMsgMaker(INIT_PROTO_VERSION).Make(NetMsgType::VERACK));
